@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Прогноз давления компрессорных станций</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main>
+    <h1>Прогноз входного и выходного давления на 24 часа</h1>
+
+    <form method="get" action="{{ url_for('index') }}" class="controls">
+      <label>Компрессорная станция
+        <select name="station" required>
+          {% for name in stations %}
+          <option value="{{ name }}" {% if name == station %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Начало прогноза (необязательно)
+        <input type="datetime-local" name="origin" value="{{ origin }}"
+               {% if bounds %}min="{{ bounds[0].strftime('%Y-%m-%dT%H:%M') }}" max="{{ bounds[1].strftime('%Y-%m-%dT%H:%M') }}"{% endif %}>
+      </label>
+      <button type="submit">Сформировать прогноз</button>
+    </form>
+    <p class="hint">
+      Пустое поле — прогноз от последней точки истории{% if bounds %} ({{ bounds[1].strftime('%Y-%m-%d %H:%M') }}){% endif %}.
+      {% if bounds %}Для дат тестового периода ({{ bounds[0].strftime('%Y-%m-%d') }} – {{ bounds[1].strftime('%Y-%m-%d') }})
+      рядом с прогнозом показываются фактические значения и ошибка.{% endif %}
+    </p>
+
+    {% if error %}
+    <div class="error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <section class="results">
+      {% if result %}
+      <h2>{{ result.station }}: прогноз от {{ result.origin.strftime('%Y-%m-%d %H:%M') }}</h2>
+      <p class="meta">
+        Время расчёта: {{ '%.2f'|format(result.elapsed_seconds) }} с.
+        {% if result.mape %}
+        Ошибка прогноза (MAPE) на фактических отметках: P_in {{ '%.2f'|format(result.mape['P_in']) }}%,
+        P_out {{ '%.2f'|format(result.mape['P_out']) }}%.
+        {% endif %}
+      </p>
+
+      <img class="plot" src="{{ url_for('plot') }}?{{ plot_query }}" alt="График прогноза давления {{ result.station }}">
+
+      <table>
+        <thead>
+          <tr>
+            <th>Время</th><th>P_in, бар</th><th>P_out, бар</th>
+            {% if result.actual is not none and not result.actual.empty %}<th>Факт P_in</th><th>Факт P_out</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr {% if row.interpolated %}class="interpolated"{% endif %}>
+            <td>{{ row.time.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td>{{ '%.2f'|format(row.p_in) }}</td>
+            <td>{{ '%.2f'|format(row.p_out) }}</td>
+            {% if result.actual is not none and not result.actual.empty %}
+            <td>{% if row.actual_in is not none %}{{ '%.2f'|format(row.actual_in) }}{% else %}—{% endif %}</td>
+            <td>{% if row.actual_out is not none %}{{ '%.2f'|format(row.actual_out) }}{% else %}—{% endif %}</td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="hint">Серые строки — значения, интерполированные между двухчасовыми прогнозными точками.</p>
+      {% elif not error %}
+      <p class="placeholder">Выберите станцию и нажмите «Сформировать прогноз».</p>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

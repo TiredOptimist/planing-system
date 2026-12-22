@@ -1,0 +1,29 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.pytest_cache/
+.DS_Store
+
+# В data хранятся исходные измерения. В Git входят файлы КС и подготовленные данные.
+data/*
+!data/processed/
+!data/КС-*P_in_out.csv
+
+# Архив для передачи
+dist/*
+!dist/.gitkeep
+
+# Локальная среда и временные файлы
+.runtime/
+.venv-*/
+backups/
+.env
+.env.*
+!.env.example
+*.tmp
+*.pyc
+.ruff_cache/
+.mypy_cache/
+~$*
+Thumbs.db
+/.runtime.zip

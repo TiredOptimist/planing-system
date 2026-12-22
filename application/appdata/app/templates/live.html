@@ -1,0 +1,116 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ТЗ 3 · Новые данные</title>
+<style>
+h1,h2,h3,p{margin:6px 0} body{max-width:1060px;margin:32px auto;padding:0 16px;background:#fff4f7;color:#3f2834;font:16px/1.5 system-ui}
+section,details{background:white;border-radius:12px;padding:14px;margin:10px 0}
+summary{cursor:pointer;font-weight:bold}button,a,input,select{font:inherit;padding:9px;border-radius:6px}
+button,a{background:#9b3f63;color:white;border:0;text-decoration:none;cursor:pointer}
+img{width:100%}table{width:100%;font-size:14px;font-variant-numeric:tabular-nums;border-collapse:collapse}
+th,td{text-align:right;padding:6px}th{position:sticky;top:0;background:#3f2834;color:white}
+tr:nth-child(even){background:#fff4f7}aside{background:#fff0ce;padding:12px}code{overflow-wrap:anywhere}
+
+:root{accent-color:#993d62}
+h1{color:#57263b;letter-spacing:-.025em}
+input:not([type=file]):not([type=checkbox]):not([type=radio]),select,textarea{border:1px solid #cda4b6;background-color:white;color:#402434;border-radius:7px}
+:focus-visible{outline:3px solid #963a65;outline-offset:3px}
+button,input::file-selector-button,.file-button{transition:background-color .15s ease}
+input::file-selector-button{border:1px solid #dfaec2;border-radius:7px;background:#fbe2ec;color:#6b2544;padding:9px 14px;font:600 15px "Segoe UI",sans-serif;cursor:pointer;margin-right:10px}
+input::file-selector-button:hover{background:#f6cddd}
+button:not(:disabled):hover{filter:brightness(.92)}
+button:disabled{cursor:default}
+summary{color:#74304d}
+
+section,details{border:1px solid #eed1dc;padding:18px 22px}
+section details{background:#ffF7fa}
+button,a{font-weight:600;padding:10px 17px;border-radius:8px}
+input,select{max-width:100%;box-sizing:border-box}
+th{background:#743651}
+body{font-family:"Segoe UI",sans-serif}
+</style>
+<h1>Прогноз давления на сутки</h1>
+<p>Локальный расчёт · от одной до четырёх КС · Вход и выход</p>
+{% if rows is defined %}<details><summary>Заменить измерения</summary>{% endif %}<section><form method="post" enctype="multipart/form-data">
+<h3>Новые измерения</h3>
+<p>Сводный CSV, XLSX, комплект CSV или два Plan_Fact для просмотра истории.</p>
+<label>Файл или набор <input id="files" type="file" name="files" accept=".csv,.xlsx" multiple required></label><br>
+<label>Папка комплекта <input id="filesfolder" type="file" webkitdirectory multiple></label>
+<p id="filesinfo"></p>
+<details><summary>Дополнительные параметры и базовая история</summary><label>КС для CSV без идентификатора <select name="station"><option value="">Из столбцов файла</option>
+{% for n in [15,16,17,19] %}<option>КС-{{n}}</option>{% endfor %}</select></label>
+<p><label><input type="checkbox" name="same"> Подтверждаю, что P_in и P_out содержат почасовой факт при отсутствии отдельных колонок факта.</label></p>
+<label><input type="checkbox" name="usebase"> Добавить базовую историю тех же КС</label><input type="file" name="base" multiple accept=".csv,.xlsx"></details>
+<button>Загрузить данные</button></form></section>
+<script>
+document.querySelector('input[name="files"]').form.addEventListener('change',()=>{
+ const alert=document.querySelector('aside[role="alert"]');
+ if(alert)alert.hidden=true;
+});
+{
+ const id='files';
+ const folder=document.getElementById(id+'folder'), files=document.getElementById(id),info=document.getElementById(id+'info');
+ folder.onchange=()=>{
+ const list=new DataTransfer(), names={{names|tojson}};
+ for(const f of folder.files)if(names.includes(f.name)||f.name==='external.csv')list.items.add(new File([f],f.name,{type:f.type,lastModified:f.lastModified}));
+ files.files=list.files;
+ info.textContent='Выбрано файлов комплекта – '+list.files.length+'. '+Array.from(list.files,f=>f.name).join(', ');
+ };
+ files.onchange=()=>{folder.value='';info.textContent=''};
+}
+</script>
+<details id="source-panel"><summary>Собрать прогноз из исходной папки проекта</summary>
+<p>Необходимо выбрать папку, содержащую четыре CSV станций и «Автоплан давление». </p>
+<form method="post" enctype="multipart/form-data" id="source-form">
+<label>Исходная папка <input type="file" id="source-picker" webkitdirectory multiple required></label>
+<input type="file" name="source" id="source-files" multiple hidden>
+<p id="source-status" role="status"></p><button disabled>Собрать данные и рассчитать на следующие сутки</button></form></details>
+<script>
+{
+ const picker=document.getElementById('source-picker'),upload=document.getElementById('source-files');
+ const status=document.getElementById('source-status'),button=picker.form.querySelector('button');
+ const expected={{names|tojson}};
+ picker.onchange=()=>{
+  const files=new DataTransfer(),seen=new Set();
+  for(const f of picker.files){
+   const path=f.webkitRelativePath.split('/').slice(1),dir=path[0].toLowerCase(),name=f.name.toLowerCase();
+   let target=expected.find((n,i)=>n.toLowerCase()===name && (i<4?path.length===1:path.length===2&&dir==='автоплан давление'));
+   if(path.length===2&&dir==='грс'&&name.endsWith('.csv'))target='grs-'+f.name;
+   if(path.length===2&&dir==='weather'&&name.endsWith('.xlsx')&&!name.startsWith('~$'))target=f.name;
+   if(target){files.items.add(new File([f],target));seen.add(target)}
+  }
+  upload.files=files.files;
+  const missing=expected.filter(n=>!seen.has(n));
+  button.disabled=missing.length>0;
+  status.textContent=button.disabled?'Необходимо выбрать папку уровнем выше «weather», содержащую файлы КС и «Автоплан давление». Не найдены '+missing.join(', '):'Для расчёта выбрано файлов – '+files.files.length+' · погодных XLSX – '+Array.from(files.files).filter(f=>f.name.toLowerCase().endsWith('.xlsx')).length;
+  const alert=document.querySelector('aside[role="alert"]');if(alert)alert.hidden=true;
+ };
+ picker.form.onsubmit=()=>{button.disabled=true;status.textContent='Выполняется сборка данных и расчёт прогноза…'};
+}
+</script>
+<details><summary>Формат и глубина истории</summary>
+<p><b>Один или несколько совместимых CSV</b> для одной или нескольких станций. Файлы могут содержать разные станции или непересекающиеся периоды. Заголовок минимального набора</p>
+<code>Station;DateTime;P_in_Fact;P_out_Fact;P_in;P_out;GPAinwork</code>
+<p>Station – КС-15, КС-16, КС-17 или КС-19. Вместо Station можно указать Object или ObjectID. При отсутствии идентификатора необходимо выбрать одну КС ниже. Кодировка UTF-8 или Windows-1251. Разделитель – точка с запятой, табуляция или запятая. При наличии данных рекомендуется добавить Tnv, Schema1, Schema2, network_P_in, network_Qh, weather_T.</p>
+<p><b>Книга XLSX</b> содержит листы с именами файлов комплекта без расширения. Перед загрузкой необходимо сохранить значения формул.</p>
+<p><b>Комплект из шести или семи CSV.</b> CSV в UTF-8 с разделителем «;». Дата и местное время в формате ГГГГ-ММ-ДД ЧЧ:00:00. Дробная часть через точку или запятую. Пропуск обозначается пустым полем или NULL. Единицы как в исходной выгрузке.</p>
+<p><b>{{names[:4]|join(', ')}}</b><br><code>DateTime;P_in;P_out;Tnv;Schema1;Schema2;GPAinwork</code><br>Последний замер за 18:00–23:00 накануне, желательно за 22:00. Если есть ObjectID, ожидаются 2010, 6010, 7010 и 9010 соответственно.</p>
+<p><b>{{names[4:]|join(', ')}}</b><br><code>Object;Data;P_Fact</code><br>Object 1, 2, 3 и 4 соответствуют КС-15, 16, 17 и 19. Нужны 169 последовательных часов по каждому ряду до 22:00 накануне включительно. Рекомендуется использовать восемь полных суток. Первый час обязателен. Допускается перенос до пяти часов. План не используется.</p>
+<p><b>Дополнительно – external.csv</b><br><code>DateTime;network_P_in;network_Qh;weather_T</code><br>Последние известные замеры не позднее 23:00 накануне, возраст до пяти часов; строка 23:00 необязательна. Медианы давления и расхода по ГРС и температуры по Акъяру, Златоусту и Магнитогорску. Без файла применяются медианы обучения.</p></details>
+{% if rows is defined %}</details>{% endif %}
+{% if preview %}<aside>Два Plan_Fact · факт за {{until.strftime('%d.%m.%Y')}}. Для прогноза выберите эти файлы вместе с четырьмя CSV телеметрии КС. Число ГПА и параметры схемы по давлению определить нельзя.</aside><img src="data:image/png;base64,{{preview}}">{% endif %}
+{% if key %}<section><form method="post"><input type="hidden" name="key" value="{{key}}">
+Станция <select name="choice" id="choice">{% for s in menus %}<option {% if s==choice %}selected{% endif %}>{{s}}</option>{% endfor %}</select>
+Дата <select name="day" id="day">{% for d in options %}<option {% if d==day %}selected{% endif %}>{{d}}</option>{% endfor %}</select>
+<button>Рассчитать</button></form></section>
+<script>
+const choices={{menus|tojson}}, cs=document.querySelector('#choice'), ds=document.querySelector('#day');
+cs.onchange=()=>{const old=ds.value, dates=choices[cs.value];ds.replaceChildren(...dates.map(d=>new Option(d,d)));ds.value=dates.includes(old)?old:dates.at(-1)};
+</script>{% endif %}
+{% if error %}<aside role="alert">{{error}}</aside>{% endif %}
+{% if rows is defined %}<section><h2>Прогноз на {{label}} · 24 часа</h2><p>00:00–23:00 · {{stations|join(", ")}}</p>
+<p>Давление P_Fact учтено до 22:00 накануне, остальные признаки до 23:00. Заливка – интервал 90 %. Точки справа – факт при наличии.</p>
+{% for n in notes %}<aside>{{n}}</aside>{% endfor %}
+{% if history_csv %}<p><a download="history-for-{{day}}.csv" href="data:application/csv;base64,{{history_csv}}">Скачать сводный CSV измерений</a></p>{% endif %}
+<img alt="Почасовой прогноз по выбранным КС" src="data:image/png;base64,{{image}}">
+<p><a download="forecast-{{day}}.csv" href="data:text/csv;base64,{{download}}">Скачать CSV</a></p>
+<div style="overflow:auto;max-height:70vh"><table><thead><tr>{% for c in rows.columns %}<th>{{c}}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in rows.values %}<tr>{% for v in row %}<td>{{v}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></section>{% endif %}</html>

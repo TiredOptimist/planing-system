@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Прогноз давления КС</title>
+<style>
+body{font:16px system-ui;color:#17364a;max-width:1080px;margin:auto;padding:2vw;background:#f4f7f8}
+form,section{background:white;padding:18px;border-radius:10px;margin-bottom:16px;overflow:auto}
+form{display:flex;align-items:end;gap:16px;flex-wrap:wrap}
+input,select,button,a{font:inherit;padding:9px;border-radius:5px;border:1px solid #acc1cc}
+input,select{display:block;margin-top:6px}button{background:#005e65;color:white;cursor:pointer}
+a{color:#005e65}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:9px;text-align:right;white-space:nowrap}tr:nth-child(even),th{background:#edf4f6}
+img{width:100%} [role=alert]{color:#a32d11}
+</style>
+<h1>Суточный прогноз давления</h1>
+<p>Проверка на истории · 1–23 ноября 2023 · выпуск в 00:00</p>
+<form action="/">
+<label>Станция<select name="station">{% for name in stations %}<option {% if station==name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+<label>Дата<input type="date" name="day" required min="2023-11-01" max="2023-11-23" value="{{ day }}"></label>
+<button>Сформировать прогноз</button>
+{% if not error %}<a href="/download.csv?station={{ station|urlencode }}&day={{ day }}">Скачать CSV</a>{% endif %}
+</form>
+{% if error %}<p role="alert">{{ error }}</p>{% else %}
+<section><img src="/plot.png?station={{ station|urlencode }}&day={{ day }}" alt="Давление по часам">
+<p>Заливка показывает 90-процентный прогнозный интервал. В таблице его границы обозначены «мин» и «макс». Давление в единицах исходных измерений.</p>
+<table><thead><tr>{% for col in rows.columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in rows.values %}<tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></section>
+{% endif %}</html>
