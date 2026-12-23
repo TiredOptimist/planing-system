@@ -1,27 +1,691 @@
+
 <!doctype html>
-<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Прогноз давления КС</title>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Прогноз давления компрессорных станций</title>
+<link rel="icon" href="data:,">
+
 <style>
-body{font:16px system-ui;color:#17364a;max-width:1080px;margin:auto;padding:2vw;background:#f4f7f8}
-form,section{background:white;padding:18px;border-radius:10px;margin-bottom:16px;overflow:auto}
-form{display:flex;align-items:end;gap:16px;flex-wrap:wrap}
-input,select,button,a{font:inherit;padding:9px;border-radius:5px;border:1px solid #acc1cc}
-input,select{display:block;margin-top:6px}button{background:#005e65;color:white;cursor:pointer}
-a{color:#005e65}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-td,th{padding:9px;text-align:right;white-space:nowrap}tr:nth-child(even),th{background:#edf4f6}
-img{width:100%} [role=alert]{color:#a32d11}
+:root {
+  --ink: #dce8f1;
+  --accent: #20d9c4;
+  --accent-2: #159cc8;
+  --muted: #8299a9;
+  --line: #253746;
+  --bg: #080e14;
+  --panel: #111d28;
+  --panel-2: #0c151e;
+  --warn: #ffb34f;
+  --danger: #ff626c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  padding: 26px;
+  min-height: 100vh;
+  color: var(--ink);
+  font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+  background:
+    radial-gradient(ellipse at 50% -20%, rgba(32,217,196,.12), transparent 55%),
+    radial-gradient(ellipse at 100% 100%, rgba(21,156,200,.08), transparent 50%),
+    var(--bg);
+}
+
+header {
+  max-width: 1600px;
+  margin: 0 auto 25px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 0 2px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(22px, 3vw, 29px);
+  font-weight: 700;
+  letter-spacing: -.8px;
+  color: #e9f7fc;
+}
+
+.header-subtitle {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.header-label {
+  padding: 8px 13px;
+  border: 1px solid rgba(32,217,196,.3);
+  border-radius: 30px;
+  background: rgba(32,217,196,.07);
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+main {
+  max-width: 1600px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: 245px minmax(350px, 1fr) 310px;
+  gap: 18px;
+  align-items: start;
+}
+
+section,
+aside {
+  min-width: 0;
+  padding: 19px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: linear-gradient(155deg, #142330, #0d1720 75%);
+  box-shadow: 0 14px 35px rgba(0,0,0,.3);
+}
+
+.panel-title {
+  margin: 0 0 5px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #e4f2f8;
+}
+
+.panel-description {
+  margin: 0 0 19px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.eyebrow {
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.queue-panel,
+.result-panel {
+  position: sticky;
+  top: 20px;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 15px;
+  color: #c9dbe5;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+select,
+input {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  padding: 11px;
+  border: 1px solid #2b4252;
+  border-radius: 8px;
+  outline: none;
+  background: #09121a;
+  color: #e6f4fb;
+  font: 14px "Segoe UI", sans-serif;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+select option {
+  background: #0d1821;
+}
+
+select:focus,
+input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(32,217,196,.1);
+}
+
+button {
+  display: inline-block;
+  width: 100%;
+  min-height: 43px;
+  padding: 11px 15px;
+  border: 1px solid rgba(32,217,196,.3);
+  border-radius: 9px;
+  background: linear-gradient(135deg, #24dfc8, #12a99f);
+  color: #06221f;
+  font: 700 14px "Segoe UI", sans-serif;
+  cursor: pointer;
+  transition: .18s;
+}
+
+button:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.queue-note {
+  margin-top: 18px;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(32,217,196,.06);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.workspace {
+  min-height: 570px;
+}
+
+.workspace-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 17px;
+}
+
+.workspace-status {
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: rgba(32,217,196,.08);
+  color: var(--accent);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+#chart-stage {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  min-height: 280px;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid #263d4c;
+  border-radius: 11px;
+  background:
+    linear-gradient(45deg, #0b141c 25%, transparent 25%),
+    linear-gradient(-45deg, #0b141c 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #0b141c 75%),
+    linear-gradient(-45deg, transparent 75%, #0b141c 75%),
+    #080f15;
+  background-size: 22px 22px;
+  background-position: 0 0, 0 11px, 11px -11px, -11px 0;
+}
+
+.plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 7px;
+}
+
+.empty {
+  padding: 17px;
+  border: 1px dashed #315364;
+  border-radius: 9px;
+  color: #829baa;
+  font-size: 13px;
+  text-align: center;
+}
+
+.table-heading {
+  margin: 22px 0 12px;
+  color: #e4f2f8;
+  font-size: 14px;
+}
+
+.table-wrap {
+  max-height: 480px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  background: #0b151e;
+}
+
+th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #1a2c39;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+td,
+th {
+  padding: 10px 9px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid #203340;
+}
+
+td:first-child,
+th:first-child {
+  text-align: left;
+}
+
+tr:nth-child(even) {
+  background: rgba(255,255,255,.018);
+}
+
+tr:hover {
+  background: rgba(32,217,196,.045);
+}
+
+tr:last-child td {
+  border-bottom: 0;
+}
+
+.placeholder {
+  padding: 30px 15px;
+  border: 1px dashed #315364;
+  border-radius: 9px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 13px;
+}
+
+.error {
+  margin: 15px 0;
+  padding: 12px;
+  border: 1px solid rgba(255,98,108,.3);
+  border-radius: 8px;
+  background: rgba(255,98,108,.08);
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.result-panel {
+  color: var(--ink);
+}
+
+.info-card {
+  margin-top: 15px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(8,18,27,.65);
+}
+
+.info-label {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.info-value {
+  margin-top: 5px;
+  color: var(--accent);
+  font-size: 17px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.info-text {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.result-divider {
+  margin: 22px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.download-link {
+  display: block;
+  margin-top: 18px;
+  padding: 12px;
+  border: 1px solid rgba(32,217,196,.3);
+  border-radius: 9px;
+  background: rgba(32,217,196,.06);
+  color: var(--accent);
+  text-align: center;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  transition: .2s;
+}
+
+.download-link:hover {
+  background: rgba(32,217,196,.13);
+  border-color: var(--accent);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 11px;
+  color: #c9dbe5;
+  font-size: 11px;
+}
+
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.legend-dot.orange {
+  background: #ba4913;
+}
+
+.footer-note {
+  max-width: 1600px;
+  margin: 20px auto 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: rgba(32,217,196,.3);
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: #09121a;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 20px;
+  background: #294151;
+}
+
+@media (max-width: 1150px) {
+  main {
+    grid-template-columns: 210px minmax(300px, 1fr);
+  }
+
+  .result-panel {
+    position: static;
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 700px) {
+  body {
+    padding: 13px;
+  }
+
+  header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  main {
+    grid-template-columns: 1fr;
+  }
+
+  .queue-panel,
+  .result-panel {
+    position: static;
+    grid-column: auto;
+  }
+
+  .workspace {
+    min-height: 0;
+  }
+
+  #chart-stage {
+    min-height: 200px;
+  }
+
+  .table-wrap {
+    max-height: 400px;
+  }
+}
 </style>
-<h1>Суточный прогноз давления</h1>
-<p>Проверка на истории · 1–23 ноября 2023 · выпуск в 00:00</p>
-<form action="/">
-<label>Станция<select name="station">{% for name in stations %}<option {% if station==name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
-<label>Дата<input type="date" name="day" required min="2023-11-01" max="2023-11-23" value="{{ day }}"></label>
-<button>Сформировать прогноз</button>
-{% if not error %}<a href="/download.csv?station={{ station|urlencode }}&day={{ day }}">Скачать CSV</a>{% endif %}
-</form>
-{% if error %}<p role="alert">{{ error }}</p>{% else %}
-<section><img src="/plot.png?station={{ station|urlencode }}&day={{ day }}" alt="Давление по часам">
-<p>Заливка показывает 90-процентный прогнозный интервал. В таблице его границы обозначены «мин» и «макс». Давление в единицах исходных измерений.</p>
-<table><thead><tr>{% for col in rows.columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
-<tbody>{% for row in rows.values %}<tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></section>
-{% endif %}</html>
+</head>
+
+<body>
+
+<header>
+  <div>
+    <h1>Прогноз давления компрессорных станций</h1>
+    <p class="header-subtitle">
+      Система прогнозирования входного и выходного давления на следующие сутки
+    </p>
+  </div>
+  <div class="header-label">ЛОКАЛЬНАЯ СИСТЕМА · FORECAST</div>
+</header>
+
+<main>
+
+  <!-- ЛЕВАЯ ПАНЕЛЬ: ПАРАМЕТРЫ ПРОГНОЗА -->
+
+  <aside class="queue-panel">
+    <div class="eyebrow">Параметры</div>
+    <h2 class="panel-title">Настройка прогноза</h2>
+    <p class="panel-description">
+      Выберите компрессорную станцию и дату расчёта.
+    </p>
+
+    <form method="get" action="/">
+      <label class="field-label">
+        Компрессорная станция
+        <select name="station" required>
+          {% for name in stations %}
+          <option value="{{ name }}"
+            {% if station == name %}selected{% endif %}>
+            {{ name }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label class="field-label">
+        Дата прогноза
+        <input
+          type="date"
+          name="day"
+          required
+          min="2023-11-01"
+          max="2023-11-23"
+          value="{{ day }}">
+      </label>
+
+      <button type="submit">Сформировать прогноз</button>
+    </form>
+
+    <div class="queue-note">
+      <strong>Период оценки</strong>
+      <p>
+        Историческая проверка проводится на данных
+        с 1 по 23 ноября 2023 года.
+      </p>
+      Прогноз формируется на 24 часа.
+    </div>
+  </aside>
+
+  <!-- ЦЕНТРАЛЬНАЯ ПАНЕЛЬ: ГРАФИК И ТАБЛИЦА -->
+
+  <section class="workspace">
+    <div class="workspace-top">
+      <div>
+        <div class="eyebrow">Рабочая область</div>
+        <h2 class="panel-title">Результаты прогнозирования</h2>
+        <p class="panel-description">
+          Почасовая динамика входного и выходного давления
+        </p>
+      </div>
+      <div class="workspace-status">ПРОГНОЗ · 24 ЧАСА</div>
+    </div>
+
+    {% if error %}
+    <div class="error" role="alert">
+      {{ error }}
+    </div>
+    {% endif %}
+
+    {% if rows is not none %}
+
+    <div id="chart-stage">
+      <img
+        class="plot"
+        src="/plot.png?station={{ station|urlencode }}&day={{ day }}"
+        alt="График прогноза давления {{ station }}">
+    </div>
+
+    <h3 class="table-heading">Почасовые значения давления</h3>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            {% for col in rows.columns %}
+            <th>{{ col }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows.values %}
+          <tr>
+            {% for value in row %}
+            <td>{{ value }}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% elif not error %}
+
+    <div id="chart-stage">
+      <div class="empty">
+        Выберите компрессорную станцию и дату,
+        затем нажмите «Сформировать прогноз».
+      </div>
+    </div>
+
+    <div class="placeholder">
+      Здесь появятся график и таблица прогнозных значений.
+    </div>
+
+    {% endif %}
+  </section>
+
+  <!-- ПРАВАЯ ПАНЕЛЬ: ИНФОРМАЦИЯ -->
+
+  <aside class="result-panel">
+    <div class="eyebrow">Информация</div>
+    <h2 class="panel-title">Параметры результата</h2>
+    <p class="panel-description">
+      Сведения о сформированном прогнозе.
+    </p>
+
+    {% if rows is not none %}
+
+    <div class="info-card">
+      <div class="info-label">Компрессорная станция</div>
+      <div class="info-value">{{ station }}</div>
+    </div>
+
+    <div class="info-card">
+      <div class="info-label">Дата прогноза</div>
+      <div class="info-value">{{ day }}</div>
+    </div>
+
+    <div class="info-card">
+      <div class="info-label">Количество строк результата</div>
+      <div class="info-value">{{ rows|length }}</div>
+      <p class="info-text">
+        Почасовые значения входного и выходного давления
+        с прогнозными границами.
+      </p>
+    </div>
+
+    <a class="download-link"
+       href="/download.csv?station={{ station|urlencode }}&day={{ day }}">
+      ↓ Скачать результат CSV
+    </a>
+
+    {% else %}
+
+    <div class="info-card">
+      <div class="info-label">Статус</div>
+      <div class="info-value">Ожидание</div>
+      <p class="info-text">
+        Пока прогноз не сформирован. Выберите параметры
+        в левой панели.
+      </p>
+    </div>
+
+    {% endif %}
+
+    <hr class="result-divider">
+
+    <div class="eyebrow">Обозначения</div>
+
+    <div class="legend-item">
+      <span class="legend-dot"></span>
+      Входное давление
+    </div>
+
+    <div class="legend-item">
+      <span class="legend-dot orange"></span>
+      Выходное давление
+    </div>
+
+    <div class="info-card">
+      <div class="info-label">Прогнозный интервал</div>
+      <p class="info-text">
+        Заливка на графике показывает 90-процентный
+        прогнозный интервал. В таблице его границы
+        обозначены как «мин» и «макс».
+      </p>
+    </div>
+
+    <div class="info-card">
+      <div class="info-label">Назначение системы</div>
+      <p class="info-text">
+        Прогнозирование входного и выходного давления
+        компрессорных станций для последующего
+        планирования электропотребления.
+      </p>
+    </div>
+  </aside>
+
+</main>
+
+<footer class="footer-note">
+  Система планирования электропотребления ·
+  Прогнозирование давления компрессорных станций
+</footer>
+
+</body>
+</html>
